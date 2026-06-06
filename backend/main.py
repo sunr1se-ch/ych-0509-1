@@ -75,7 +75,7 @@ class BottleRequest(BaseModel):
 
 class StagnantResolveRequest(BaseModel):
     record_id: int
-    notes: Optional[str] = None
+    notes: str
 
 
 class JarTimelineResponse(BaseModel):
@@ -214,6 +214,7 @@ def create_turning(turning_data: TurningRecordCreate, db: Session = Depends(get_
         acid_drop = last_turning.total_acid - turning_data.total_acid
         if acid_drop < 0:
             acid_drop = 0
+        acid_drop = round(acid_drop, 2)
 
         is_stagnant_triggered, reason = check_stagnation(
             actual_interval, jar.planned_interval_days, acid_drop
@@ -234,6 +235,7 @@ def create_turning(turning_data: TurningRecordCreate, db: Session = Depends(get_
     if is_stagnant_triggered:
         jar.is_stagnant = True
         jar.stagnant_reason = reason
+        jar.status = "stagnant"
 
     db.commit()
     db.refresh(record)
@@ -267,9 +269,13 @@ def resolve_stagnant(resolve_data: StagnantResolveRequest, db: Session = Depends
     if record.stagnant_resolved:
         raise HTTPException(status_code=400, detail="该停滞已解除")
 
+    if not resolve_data.notes or not resolve_data.notes.strip():
+        raise HTTPException(status_code=400, detail="解除停滞必须填写处理说明")
+
     record.stagnant_resolved = True
-    if resolve_data.notes:
-        record.notes = (record.notes or "") + f" [停滞解除: {resolve_data.notes}]"
+    record.notes = (record.notes or "") + f" [停滞解除: {resolve_data.notes}]"
+
+    db.flush()
 
     jar = record.jar
     unresolved = db.query(TurningRecord).filter(
@@ -281,6 +287,7 @@ def resolve_stagnant(resolve_data: StagnantResolveRequest, db: Session = Depends
     if unresolved == 0:
         jar.is_stagnant = False
         jar.stagnant_reason = None
+        jar.status = "fermenting"
 
     db.commit()
     db.refresh(record)

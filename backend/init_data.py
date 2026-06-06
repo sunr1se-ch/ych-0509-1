@@ -82,6 +82,7 @@ def seed_demo_data():
 
         if stagnant_triggered:
             jar.is_stagnant = True
+            jar.status = "stagnant"
             exceed_days = stagnant_interval - jar.planned_interval_days
             jar.stagnant_reason = (
                 f"实际间隔({stagnant_interval}天)超出计划({jar.planned_interval_days}天) {exceed_days}天，"

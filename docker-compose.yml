@@ -3,7 +3,7 @@ services:
     build: ./backend
     container_name: vinegar-backend
     ports:
-      - "8000:8000"
+      - "8001:8000"
     volumes:
       - ./backend/data:/app/data
     environment:
@@ -14,7 +14,7 @@ services:
     build: ./frontend
     container_name: vinegar-frontend
     ports:
-      - "3000:80"
+      - "3002:80"
     depends_on:
       - backend
     restart: unless-stopped
