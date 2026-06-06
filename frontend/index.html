@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>老醋坊翻醅台账系统</title>
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif; background: #f5f7fa; }
+        .app-container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+        .header { 
+            background: linear-gradient(135deg, #8B4513 0%, #A0522D 50%, #CD853F 100%);
+            color: white; padding: 24px 32px; border-radius: 12px; margin-bottom: 24px;
+            box-shadow: 0 4px 12px rgba(139, 69, 19, 0.3);
+        }
+        .header h1 { font-size: 28px; margin-bottom: 8px; font-weight: 600; }
+        .header p { font-size: 14px; opacity: 0.9; }
+        .tabs-wrapper { background: white; border-radius: 12px; padding: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+        .tab-content { padding: 24px 16px; }
+        .status-tag { margin: 0 4px; }
+        .stagnant-warning { 
+            background: #fef0f0; border-left: 4px solid #f56c6c; padding: 12px 16px; 
+            border-radius: 4px; margin-bottom: 16px; 
+        }
+        .timeline-item { 
+            border-left: 3px solid #d4a574; padding: 16px 0 16px 24px; margin-left: 8px;
+            position: relative;
+        }
+        .timeline-item::before {
+            content: ''; position: absolute; left: -10px; top: 24px; width: 16px; height: 16px;
+            background: #8B4513; border-radius: 50%; border: 3px solid #d4a574;
+        }
+        .timeline-item.stagnant::before { background: #f56c6c; border-color: #fde2e2; }
+        .timeline-item.resolved::before { background: #67c23a; border-color: #e1f3d8; }
+        .timeline-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .timeline-date { font-size: 16px; font-weight: 600; color: #303133; }
+        .timeline-acid { font-size: 20px; font-weight: 700; color: #8B4513; }
+        .timeline-details { display: flex; gap: 24px; flex-wrap: wrap; color: #606266; font-size: 13px; }
+        .detail-item { display: flex; align-items: center; gap: 6px; }
+        .detail-label { color: #909399; }
+        .stagnant-banner { 
+            background: linear-gradient(135deg, #fff1f0 0%, #fee 100%); 
+            border: 1px solid #fbc4c4; border-radius: 8px; padding: 16px; margin-bottom: 20px;
+        }
+        .stagnant-banner h4 { color: #f56c6c; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+        .stagnant-banner p { color: #606266; font-size: 13px; line-height: 1.6; }
+        .jar-card { 
+            border: 1px solid #e4e7ed; border-radius: 10px; padding: 20px; margin-bottom: 16px;
+            transition: all 0.3s; background: white;
+        }
+        .jar-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.1); transform: translateY(-2px); }
+        .jar-card.stagnant { border-color: #f56c6c; background: #fef0f0; }
+        .jar-card.bottled { opacity: 0.7; }
+        .jar-card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .jar-number { font-size: 22px; font-weight: 700; color: #303133; }
+        .jar-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+        .metric { background: #fafafa; padding: 12px; border-radius: 6px; }
+        .metric-label { font-size: 12px; color: #909399; margin-bottom: 4px; }
+        .metric-value { font-size: 18px; font-weight: 600; color: #303133; }
+        .metric-value.warn { color: #e6a23c; }
+        .metric-value.danger { color: #f56c6c; }
+        .action-bar { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+        .page-title { font-size: 20px; font-weight: 600; margin-bottom: 20px; color: #303133; }
+        .empty-state { text-align: center; padding: 60px 20px; color: #909399; }
+        .chart-container { height: 280px; margin: 20px 0; }
+        .acid-badge { 
+            display: inline-block; padding: 4px 12px; border-radius: 20px; 
+            font-weight: 600; font-size: 13px;
+        }
+        .acid-high { background: #fef0f0; color: #f56c6c; }
+        .acid-mid { background: #fdf6ec; color: #e6a23c; }
+        .acid-low { background: #f0f9eb; color: #67c23a; }
+        .interval-badge {
+            display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px;
+        }
+        .interval-normal { background: #f0f9eb; color: #67c23a; }
+        .interval-exceed { background: #fef0f0; color: #f56c6c; }
+        .modal-header { 
+            background: linear-gradient(135deg, #8B4513 0%, #CD853F 100%); 
+            color: white; padding: 16px 20px;
+        }
+        .modal-header h3 { margin: 0; font-size: 18px; }
+        .resolve-section { 
+            background: #fdf6ec; border: 1px solid #f5dab1; border-radius: 8px; 
+            padding: 16px; margin-top: 16px;
+        }
+        .stats-grid { 
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); 
+            gap: 16px; margin-bottom: 24px;
+        }
+        .stat-card { 
+            background: white; border-radius: 10px; padding: 20px; 
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06); text-align: center;
+        }
+        .stat-card .icon { font-size: 32px; margin-bottom: 8px; }
+        .stat-card .number { font-size: 32px; font-weight: 700; color: #303133; }
+        .stat-card .label { color: #909399; font-size: 14px; margin-top: 4px; }
+        .stat-card.total .number { color: #409eff; }
+        .stat-card.stagnant .number { color: #f56c6c; }
+        .stat-card.bottled .number { color: #67c23a; }
+        .stat-card.fermenting .number { color: #e6a23c; }
+        .detail-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px dashed #e4e7ed; }
+        .detail-row:last-child { border-bottom: none; }
+        .detail-row .label { color: #909399; }
+        .detail-row .value { font-weight: 500; color: #303133; }
+        .loading-overlay {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(255,255,255,0.8); display: flex; align-items: center; justify-content: center;
+            z-index: 9999;
+        }
+        .back-btn { margin-bottom: 16px; }
+        .stagnant-pill {
+            background: #fef0f0; color: #f56c6c; padding: 4px 12px; border-radius: 20px;
+            font-size: 12px; font-weight: 600;
+        }
+        @media (max-width: 768px) {
+            .app-container { padding: 10px; }
+            .header { padding: 16px; }
+            .header h1 { font-size: 22px; }
+            .jar-metrics { grid-template-columns: repeat(2, 1fr); }
+            .stats-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div class="app-container">
+            <div class="header">
+                <h1>🏺 老醋坊翻醅台账系统</h1>
+                <p>醋醅翻醅间隔与总酸变化全程追踪 · 入缸到出醋一坛一档</p>
+            </div>
+
+            <div class="stats-grid">
+                <div class="stat-card total">
+                    <div class="icon">🏺</div>
+                    <div class="number">{{ stats.total }}</div>
+                    <div class="label">醋醅总坛数</div>
+                </div>
+                <div class="stat-card fermenting">
+                    <div class="icon">⏳</div>
+                    <div class="number">{{ stats.fermenting }}</div>
+                    <div class="label">发酵中</div>
+                </div>
+                <div class="stat-card stagnant">
+                    <div class="icon">⚠️</div>
+                    <div class="number">{{ stats.stagnant }}</div>
+                    <div class="label">发酵停滞</div>
+                </div>
+                <div class="stat-card bottled">
+                    <div class="icon">✅</div>
+                    <div class="number">{{ stats.bottled }}</div>
+                    <div class="label">已装瓶</div>
+                </div>
+            </div>
+
+            <div class="tabs-wrapper">
+                <el-tabs v-model="activeTab" type="border-card">
+                    <el-tab-pane label="📋 缸号列表" name="jars">
+                        <div class="tab-content">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                                <h3 class="page-title">醋醅缸号列表</h3>
+                                <el-button type="primary" @click="showCreateJarDialog = true">
+                                    <el-icon><plus /></el-icon> 新增缸号
+                                </el-button>
+                            </div>
+
+                            <div v-if="jars.length === 0" class="empty-state">
+                                <el-empty description="暂无缸号数据" />
+                            </div>
+
+                            <div v-for="jar in jars" :key="jar.id" 
+                                 :class="['jar-card', jar.is_stagnant ? 'stagnant' : '', jar.is_bottled ? 'bottled' : '']">
+                                <div class="jar-card-header">
+                                    <div style="display: flex; align-items: center; gap: 12px;">
+                                        <span class="jar-number">{{ jar.jar_number }}</span>
+                                        <el-tag v-if="jar.is_stagnant" type="danger" size="small">发酵停滞</el-tag>
+                                        <el-tag v-else-if="jar.is_bottled" type="success" size="small">已装瓶</el-tag>
+                                        <el-tag v-else type="warning" size="small">发酵中</el-tag>
+                                    </div>
+                                    <div>
+                                        <span class="acid-badge" :class="getAcidClass(jar.last_total_acid)">
+                                            {{ jar.last_total_acid ? jar.last_total_acid.toFixed(2) : '--' }} 总酸
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div class="stagnant-warning" v-if="jar.is_stagnant">
+                                    <strong>⚠️ 发酵停滞：</strong>{{ jar.stagnant_reason }}
+                                </div>
+
+                                <div class="jar-metrics">
+                                    <div class="metric">
+                                        <div class="metric-label">入缸日期</div>
+                                        <div class="metric-value">{{ jar.start_date }}</div>
+                                    </div>
+                                    <div class="metric">
+                                        <div class="metric-label">计划翻醅间隔</div>
+                                        <div class="metric-value">{{ jar.planned_interval_days }} 天</div>
+                                    </div>
+                                    <div class="metric">
+                                        <div class="metric-label">已翻醅次数</div>
+                                        <div class="metric-value">{{ jar.turning_count }} 次</div>
+                                    </div>
+                                    <div class="metric">
+                                        <div class="metric-label">距上次翻醅</div>
+                                        <div class="metric-value" 
+                                             :class="jar.days_since_last_turning > jar.planned_interval_days ? 'warn' : ''">
+                                            {{ jar.days_since_last_turning !== null ? jar.days_since_last_turning + ' 天' : '--' }}
+                                        </div>
+                                    </div>
+                                    <div class="metric" v-if="jar.is_bottled">
+                                        <div class="metric-label">装瓶日期</div>
+                                        <div class="metric-value">{{ jar.bottle_date }}</div>
+                                    </div>
+                                </div>
+
+                                <div class="action-bar">
+                                    <el-button type="primary" @click="viewTimeline(jar)">
+                                        <el-icon><timer /></el-icon> 查看时间线
+                                    </el-button>
+                                    <el-button type="success" @click="showTurningDialog(jar)" :disabled="jar.is_bottled">
+                                        <el-icon><edit /></el-icon> 登记翻醅
+                                    </el-button>
+                                    <el-button type="warning" @click="showBottleDialog(jar)" 
+                                               :disabled="jar.is_bottled || jar.is_stagnant || jar.turning_count === 0">
+                                        <el-icon><check /></el-icon> 登记出醋
+                                    </el-button>
+                                    <el-button type="danger" @click="showResolveDialog(jar)" 
+                                               :disabled="!jar.is_stagnant">
+                                        <el-icon><warning-filled /></el-icon> 解除停滞
+                                    </el-button>
+                                </div>
+                            </div>
+                        </div>
+                    </el-tab-pane>
+
+                    <el-tab-pane label="⏰ 停滞待处理" name="stagnant">
+                        <div class="tab-content">
+                            <h3 class="page-title">发酵停滞待处理列表</h3>
+                            <div v-if="stagnantJars.length === 0" class="empty-state">
+                                <el-empty description="暂无停滞待处理" />
+                            </div>
+                            <div v-for="jar in stagnantJars" :key="jar.id" class="jar-card stagnant">
+                                <div class="jar-card-header">
+                                    <div style="display: flex; align-items: center; gap: 12px;">
+                                        <span class="jar-number">{{ jar.jar_number }}</span>
+                                        <span class="stagnant-pill">待处理</span>
+                                    </div>
+                                </div>
+                                <div class="stagnant-banner">
+                                    <h4><el-icon><warning-filled /></el-icon> 停滞原因</h4>
+                                    <p>{{ jar.stagnant_reason }}</p>
+                                </div>
+                                <div class="detail-row">
+                                    <span class="label">入缸日期</span>
+                                    <span class="value">{{ jar.start_date }}</span>
+                                </div>
+                                <div class="detail-row">
+                                    <span class="label">计划翻醅间隔</span>
+                                    <span class="value">{{ jar.planned_interval_days }} 天</span>
+                                </div>
+                                <div class="detail-row">
+                                    <span class="label">当前总酸</span>
+                                    <span class="value">{{ jar.last_total_acid ? jar.last_total_acid.toFixed(2) : '--' }}</span>
+                                </div>
+                                <div class="detail-row">
+                                    <span class="label">翻醅次数</span>
+                                    <span class="value">{{ jar.turning_count }} 次</span>
+                                </div>
+                                <div class="action-bar">
+                                    <el-button type="primary" @click="viewTimeline(jar)">
+                                        <el-icon><timer /></el-icon> 查看时间线
+                                    </el-button>
+                                    <el-button type="success" @click="showResolveDialog(jar)">
+                                        <el-icon><check /></el-icon> 解除停滞
+                                    </el-button>
+                                </div>
+                            </div>
+                        </div>
+                    </el-tab-pane>
+
+                    <el-tab-pane label="📊 翻醅时间线" name="timeline">
+                        <div class="tab-content">
+                            <div v-if="!selectedJar">
+                                <div class="empty-state">
+                                    <el-empty description="请从缸号列表选择查看时间线" />
+                                </div>
+                            </div>
+                            <div v-else>
+                                <el-button class="back-btn" @click="selectedJar = null; selectedTimeline = null">
+                                    <el-icon><arrow-left /></el-icon> 返回列表
+                                </el-button>
+
+                                <div class="stagnant-banner" v-if="selectedJar.is_stagnant">
+                                    <h4><el-icon><warning-filled /></el-icon> 发酵停滞中</h4>
+                                    <p>{{ selectedJar.stagnant_reason }}</p>
+                                    <p style="margin-top: 8px;">
+                                        <strong>处理方法：</strong>检查醋醅温度与湿度，必要时补充曲种或调整翻醅频率。
+                                        处理完成后，点击「解除停滞」按钮，并继续正常翻醅记录。
+                                    </p>
+                                </div>
+
+                                <div class="jar-card" :class="selectedJar.is_stagnant ? 'stagnant' : ''">
+                                    <div class="jar-card-header">
+                                        <span class="jar-number">{{ selectedJar.jar_number }}</span>
+                                        <div>
+                                            <el-tag v-if="selectedJar.is_stagnant" type="danger">发酵停滞</el-tag>
+                                            <el-tag v-else-if="selectedJar.is_bottled" type="success">已装瓶</el-tag>
+                                            <el-tag v-else type="warning">发酵中</el-tag>
+                                        </div>
+                                    </div>
+                                    <div class="jar-metrics">
+                                        <div class="metric">
+                                            <div class="metric-label">入缸日期</div>
+                                            <div class="metric-value">{{ selectedJar.start_date }}</div>
+                                        </div>
+                                        <div class="metric">
+                                            <div class="metric-label">计划翻醅间隔</div>
+                                            <div class="metric-value">{{ selectedJar.planned_interval_days }} 天</div>
+                                        </div>
+                                        <div class="metric">
+                                            <div class="metric-label">翻醅次数</div>
+                                            <div class="metric-value">{{ selectedJar.turning_count }} 次</div>
+                                        </div>
+                                        <div class="metric">
+                                            <div class="metric-label">当前总酸</div>
+                                            <div class="metric-value">
+                                                <span class="acid-badge" :class="getAcidClass(selectedJar.last_total_acid)">
+                                                    {{ selectedJar.last_total_acid ? selectedJar.last_total_acid.toFixed(2) : '--' }}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <h4 style="margin: 24px 0 16px; font-size: 16px; color: #303133;">
+                                    📝 翻醅记录时间线
+                                </h4>
+
+                                <div v-if="!selectedTimeline || selectedTimeline.turnings.length === 0" class="empty-state">
+                                    <el-empty description="暂无翻醅记录" />
+                                </div>
+
+                                <div v-else>
+                                    <div v-for="(record, index) in selectedTimeline.turnings" :key="record.id"
+                                         :class="['timeline-item', 
+                                                  record.is_stagnant_triggered && !record.stagnant_resolved ? 'stagnant' : '',
+                                                  record.stagnant_resolved ? 'resolved' : '']">
+                                        <div class="timeline-header">
+                                            <div style="display: flex; align-items: center; gap: 12px;">
+                                                <span class="timeline-date">
+                                                    第 {{ index + 1 }} 次翻醅 · {{ record.turning_date }}
+                                                </span>
+                                                <el-tag v-if="record.is_stagnant_triggered && !record.stagnant_resolved" 
+                                                        type="danger" size="small">触发停滞</el-tag>
+                                                <el-tag v-if="record.stagnant_resolved" 
+                                                        type="success" size="small">已解除</el-tag>
+                                            </div>
+                                            <span class="timeline-acid">{{ record.total_acid.toFixed(2) }} <small style="font-size: 12px; color: #909399;">总酸</small></span>
+                                        </div>
+                                        <div class="timeline-details">
+                                            <div v-if="record.actual_interval_days" class="detail-item">
+                                                <span class="detail-label">距上次：</span>
+                                                <span :class="['interval-badge', 
+                                                                record.actual_interval_days > selectedJar.planned_interval_days + 1 ? 'interval-exceed' : 'interval-normal']">
+                                                    {{ record.actual_interval_days }} 天
+                                                </span>
+                                                <span style="color: #909399; margin-left: 4px;">
+                                                    (计划 {{ selectedJar.planned_interval_days }} 天)
+                                                </span>
+                                            </div>
+                                            <div v-if="record.acid_drop !== null" class="detail-item">
+                                                <span class="detail-label">总酸下降：</span>
+                                                <span :style="{ color: record.acid_drop < 0.3 ? '#f56c6c' : '#67c23a', fontWeight: 600 }">
+                                                    {{ record.acid_drop.toFixed(2) }}
+                                                </span>
+                                            </div>
+                                        </div>
+                                        <div v-if="record.notes" style="margin-top: 8px; color: #606266; font-size: 13px;">
+                                            📝 {{ record.notes }}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="action-bar" style="margin-top: 24px;">
+                                    <el-button type="success" @click="showTurningDialog(selectedJar)" 
+                                               :disabled="selectedJar.is_bottled">
+                                        <el-icon><edit /></el-icon> 新增翻醅记录
+                                    </el-button>
+                                    <el-button type="warning" @click="showBottleDialog(selectedJar)"
+                                               :disabled="selectedJar.is_bottled || selectedJar.is_stagnant || selectedJar.turning_count === 0">
+                                        <el-icon><check /></el-icon> 登记出醋装瓶
+                                    </el-button>
+                                    <el-button type="danger" @click="showResolveDialog(selectedJar)" 
+                                               :disabled="!selectedJar.is_stagnant">
+                                        <el-icon><warning-filled /></el-icon> 解除发酵停滞
+                                    </el-button>
+                                </div>
+                            </div>
+                        </div>
+                    </el-tab-pane>
+
+                    <el-tab-pane label="🍶 出醋登记" name="bottle">
+                        <div class="tab-content">
+                            <h3 class="page-title">出醋装瓶登记</h3>
+                            <p style="color: #909399; margin-bottom: 20px;">
+                                只有发酵正常、无停滞的醋醅才可登记装瓶。
+                            </p>
+
+                            <div v-if="bottlableJars.length === 0" class="empty-state">
+                                <el-empty description="暂无可装瓶的醋醅" />
+                            </div>
+
+                            <el-table :data="bottlableJars" border style="width: 100%">
+                                <el-table-column prop="jar_number" label="缸号" width="120">
+                                    <template #default="{ row }">
+                                        <strong>{{ row.jar_number }}</strong>
+                                    </template>
+                                </el-table-column>
+                                <el-table-column prop="start_date" label="入缸日期" width="120" />
+                                <el-table-column prop="planned_interval_days" label="计划间隔" width="100">
+                                    <template #default="{ row }">{{ row.planned_interval_days }} 天</template>
+                                </el-table-column>
+                                <el-table-column prop="turning_count" label="翻醅次数" width="100" />
+                                <el-table-column prop="last_turning_date" label="上次翻醅" width="120" />
+                                <el-table-column prop="last_total_acid" label="当前总酸" width="120">
+                                    <template #default="{ row }">
+                                        <span class="acid-badge" :class="getAcidClass(row.last_total_acid)">
+                                            {{ row.last_total_acid ? row.last_total_acid.toFixed(2) : '--' }}
+                                        </span>
+                                    </template>
+                                </el-table-column>
+                                <el-table-column prop="days_since_last_turning" label="距上次天数" width="100" />
+                                <el-table-column label="操作" width="140" fixed="right">
+                                    <template #default="{ row }">
+                                        <el-button type="primary" size="small" @click="showBottleDialog(row)">
+                                            登记出醋
+                                        </el-button>
+                                    </template>
+                                </el-table-column>
+                            </el-table>
+                        </div>
+                    </el-tab-pane>
+                </el-tabs>
+            </div>
+        </div>
+
+        <el-dialog v-model="showCreateJarDialog" width="500px" :close-on-click-modal="false">
+            <template #header>
+                <div class="modal-header">
+                    <h3>🏺 新增醋醅缸号</h3>
+                </div>
+            </template>
+            <el-form :model="newJarForm" label-width="100px" style="margin-top: 20px;">
+                <el-form-item label="缸号" required>
+                    <el-input v-model="newJarForm.jar_number" placeholder="如：A-001" />
+                </el-form-item>
+                <el-form-item label="计划翻醅间隔" required>
+                    <el-input-number v-model="newJarForm.planned_interval_days" :min="1" :max="30" />
+                    <span style="margin-left: 8px; color: #909399;">天</span>
+                </el-form-item>
+                <el-form-item label="入缸日期" required>
+                    <el-date-picker v-model="newJarForm.start_date" type="date" 
+                                    placeholder="选择入缸日期" style="width: 100%;" />
+                </el-form-item>
+                <el-form-item label="备注">
+                    <el-input v-model="newJarForm.notes" type="textarea" :rows="3" placeholder="可选" />
+                </el-form-item>
+            </el-form>
+            <template #footer>
+                <el-button @click="showCreateJarDialog = false">取消</el-button>
+                <el-button type="primary" @click="createJar" :loading="creating">确认创建</el-button>
+            </template>
+        </el-dialog>
+
+        <el-dialog v-model="showTurningDialogForm" width="500px" :close-on-click-modal="false">
+            <template #header>
+                <div class="modal-header">
+                    <h3>🔄 登记翻醅 - {{ currentJar?.jar_number }}</h3>
+                </div>
+            </template>
+            <div v-if="currentJar?.is_stagnant" class="stagnant-warning">
+                <strong>⚠️ 注意：</strong>该坛目前处于发酵停滞状态。请先解除停滞再继续翻醅记录，
+                或在此次翻醅后立即处理停滞问题。
+            </div>
+            <el-form :model="turningForm" label-width="100px" style="margin-top: 20px;">
+                <el-form-item label="翻醅日期" required>
+                    <el-date-picker v-model="turningForm.turning_date" type="date" 
+                                    placeholder="选择翻醅日期" style="width: 100%;" />
+                </el-form-item>
+                <el-form-item label="总酸滴定值" required>
+                    <el-input-number v-model="turningForm.total_acid" :min="0.1" :max="20" :step="0.01" 
+                                     :precision="2" />
+                    <span style="margin-left: 8px; color: #909399;">%</span>
+                </el-form-item>
+                <el-form-item label="备注">
+                    <el-input v-model="turningForm.notes" type="textarea" :rows="2" placeholder="可选" />
+                </el-form-item>
+            </el-form>
+            <template #footer>
+                <el-button @click="showTurningDialogForm = false">取消</el-button>
+                <el-button type="primary" @click="submitTurning" :loading="submittingTurning">确认登记</el-button>
+            </template>
+        </el-dialog>
+
+        <el-dialog v-model="showBottleDialogForm" width="500px" :close-on-click-modal="false">
+            <template #header>
+                <div class="modal-header">
+                    <h3>🍶 登记出醋装瓶 - {{ currentJar?.jar_number }}</h3>
+                </div>
+            </template>
+            <div class="stagnant-warning" v-if="currentJar?.is_stagnant">
+                <strong>⚠️ 该坛处于发酵停滞状态，无法装瓶。</strong>请先解除停滞。
+            </div>
+            <el-form :model="bottleForm" label-width="100px" style="margin-top: 20px;">
+                <el-form-item label="装瓶日期" required>
+                    <el-date-picker v-model="bottleForm.bottle_date" type="date" 
+                                    placeholder="选择装瓶日期" style="width: 100%;" />
+                </el-form-item>
+                <el-form-item label="备注">
+                    <el-input v-model="bottleForm.notes" type="textarea" :rows="2" placeholder="可选" />
+                </el-form-item>
+            </el-form>
+            <template #footer>
+                <el-button @click="showBottleDialogForm = false">取消</el-button>
+                <el-button type="success" @click="submitBottle" :loading="submittingBottle">确认装瓶</el-button>
+            </template>
+        </el-dialog>
+
+        <el-dialog v-model="showResolveDialogForm" width="550px" :close-on-click-modal="false">
+            <template #header>
+                <div class="modal-header">
+                    <h3>✅ 解除发酵停滞 - {{ currentJar?.jar_number }}</h3>
+                </div>
+            </template>
+            <div v-if="stagnantRecordsForResolve.length === 0" style="padding: 20px; text-align: center; color: #909399;">
+                暂无待解除的停滞记录
+            </div>
+            <div v-else>
+                <p style="color: #606266; margin-bottom: 16px;">
+                    请选择要解除的停滞记录，并填写处理说明：
+                </p>
+                <el-radio-group v-model="selectedResolveRecordId" style="width: 100%;">
+                    <div v-for="record in stagnantRecordsForResolve" :key="record.id"
+                         style="border: 1px solid #e4e7ed; border-radius: 8px; padding: 12px; margin-bottom: 12px; cursor: pointer;"
+                         @click="selectedResolveRecordId = record.id">
+                        <el-radio :label="record.id">
+                            <strong>{{ record.turning_date }}</strong> - 第 
+                            {{ getTurningIndex(record) }} 次翻醅
+                        </el-radio>
+                        <div style="margin-left: 30px; margin-top: 8px; color: #606266; font-size: 13px;">
+                            实际间隔：{{ record.actual_interval_days }} 天，总酸下降：{{ record.acid_drop?.toFixed(2) }}
+                        </div>
+                    </div>
+                </el-radio-group>
+
+                <div class="resolve-section">
+                    <h4 style="margin-bottom: 12px; color: #e6a23c;">📋 处理说明</h4>
+                    <el-input v-model="resolveForm.notes" type="textarea" :rows="3" 
+                              placeholder="请描述停滞原因及处理措施（如：调整温度至32℃，补充曲种50g，增加翻醅频率至每3天一次等）" />
+                </div>
+            </div>
+            <template #footer>
+                <el-button @click="showResolveDialogForm = false">取消</el-button>
+                <el-button type="success" @click="submitResolve" :loading="submittingResolve"
+                           :disabled="!selectedResolveRecordId">确认解除</el-button>
+            </template>
+        </el-dialog>
+
+        <div class="loading-overlay" v-if="loading">
+            <el-loading text="加载中..." />
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://unpkg.com/element-plus"></script>
+    <script src="https://unpkg.com/@element-plus/icons-vue"></script>
+
+    <script>
+        const { createApp, ref, reactive, computed, onMounted, markRaw } = Vue;
+        const { ElMessage, ElMessageBox } = ElementPlus;
+
+        const API_BASE = '/api';
+
+        const app = createApp({
+            setup() {
+                const loading = ref(false);
+                const creating = ref(false);
+                const submittingTurning = ref(false);
+                const submittingBottle = ref(false);
+                const submittingResolve = ref(false);
+
+                const jars = ref([]);
+                const stagnantJars = ref([]);
+                const activeTab = ref('jars');
+                const selectedJar = ref(null);
+                const selectedTimeline = ref(null);
+                const currentJar = ref(null);
+
+                const showCreateJarDialog = ref(false);
+                const showTurningDialogForm = ref(false);
+                const showBottleDialogForm = ref(false);
+                const showResolveDialogForm = ref(false);
+                const selectedResolveRecordId = ref(null);
+                const stagnantRecordsForResolve = ref([]);
+
+                const newJarForm = reactive({
+                    jar_number: '',
+                    planned_interval_days: 7,
+                    start_date: new Date(),
+                    notes: ''
+                });
+
+                const turningForm = reactive({
+                    turning_date: new Date(),
+                    total_acid: 6.0,
+                    notes: ''
+                });
+
+                const bottleForm = reactive({
+                    bottle_date: new Date(),
+                    notes: ''
+                });
+
+                const resolveForm = reactive({
+                    notes: ''
+                });
+
+                const stats = computed(() => ({
+                    total: jars.value.length,
+                    fermenting: jars.value.filter(j => !j.is_bottled && !j.is_stagnant).length,
+                    stagnant: jars.value.filter(j => j.is_stagnant && !j.is_bottled).length,
+                    bottled: jars.value.filter(j => j.is_bottled).length
+                }));
+
+                const bottlableJars = computed(() => 
+                    jars.value.filter(j => !j.is_bottled && !j.is_stagnant && j.turning_count > 0)
+                );
+
+                const formatDate = (d) => {
+                    if (!d) return '';
+                    const date = new Date(d);
+                    const year = date.getFullYear();
+                    const month = String(date.getMonth() + 1).padStart(2, '0');
+                    const day = String(date.getDate()).padStart(2, '0');
+                    return `${year}-${month}-${day}`;
+                };
+
+                const apiCall = async (url, method = 'GET', data = null) => {
+                    const options = {
+                        method,
+                        headers: { 'Content-Type': 'application/json' }
+                    };
+                    if (data) {
+                        options.body = JSON.stringify(data);
+                    }
+                    const response = await fetch(API_BASE + url, options);
+                    if (!response.ok) {
+                        const error = await response.json();
+                        throw new Error(error.detail || '请求失败');
+                    }
+                    return response.json();
+                };
+
+                const loadData = async () => {
+                    loading.value = true;
+                    try {
+                        const [allJars, stagnant] = await Promise.all([
+                            apiCall('/jars'),
+                            apiCall('/stagnant')
+                        ]);
+                        jars.value = allJars;
+                        stagnantJars.value = stagnant;
+                    } catch (err) {
+                        ElMessage.error(err.message);
+                    } finally {
+                        loading.value = false;
+                    }
+                };
+
+                const createJar = async () => {
+                    if (!newJarForm.jar_number) {
+                        ElMessage.warning('请输入缸号');
+                        return;
+                    }
+                    creating.value = true;
+                    try {
+                        await apiCall('/jars', 'POST', {
+                            ...newJarForm,
+                            start_date: formatDate(newJarForm.start_date)
+                        });
+                        ElMessage.success('缸号创建成功');
+                        showCreateJarDialog.value = false;
+                        newJarForm.jar_number = '';
+                        newJarForm.planned_interval_days = 7;
+                        newJarForm.start_date = new Date();
+                        newJarForm.notes = '';
+                        await loadData();
+                    } catch (err) {
+                        ElMessage.error(err.message);
+                    } finally {
+                        creating.value = false;
+                    }
+                };
+
+                const viewTimeline = async (jar) => {
+                    currentJar.value = jar;
+                    loading.value = true;
+                    try {
+                        const timeline = await apiCall(`/jars/${jar.id}/timeline`);
+                        selectedJar.value = timeline.jar;
+                        selectedTimeline.value = timeline;
+                        activeTab.value = 'timeline';
+                    } catch (err) {
+                        ElMessage.error(err.message);
+                    } finally {
+                        loading.value = false;
+                    }
+                };
+
+                const showTurningDialog = (jar) => {
+                    currentJar.value = jar;
+                    turningForm.turning_date = new Date();
+                    turningForm.total_acid = jar.last_total_acid ? jar.last_total_acid - 0.3 : 6.0;
+                    turningForm.notes = '';
+                    showTurningDialogForm.value = true;
+                };
+
+                const submitTurning = async () => {
+                    if (!turningForm.turning_date || !turningForm.total_acid) {
+                        ElMessage.warning('请填写完整信息');
+                        return;
+                    }
+                    submittingTurning.value = true;
+                    try {
+                        await apiCall('/turnings', 'POST', {
+                            jar_id: currentJar.value.id,
+                            turning_date: formatDate(turningForm.turning_date),
+                            total_acid: turningForm.total_acid,
+                            notes: turningForm.notes
+                        });
+                        ElMessage.success('翻醅登记成功');
+                        showTurningDialogForm.value = false;
+                        await loadData();
+                        if (activeTab.value === 'timeline' && selectedJar.value) {
+                            await viewTimeline(selectedJar.value);
+                        }
+                    } catch (err) {
+                        ElMessage.error(err.message);
+                    } finally {
+                        submittingTurning.value = false;
+                    }
+                };
+
+                const showBottleDialog = (jar) => {
+                    if (jar.is_stagnant) {
+                        ElMessage.error('发酵停滞未解除，无法装瓶出醋');
+                        return;
+                    }
+                    currentJar.value = jar;
+                    bottleForm.bottle_date = new Date();
+                    bottleForm.notes = '';
+                    showBottleDialogForm.value = true;
+                };
+
+                const submitBottle = async () => {
+                    if (!bottleForm.bottle_date) {
+                        ElMessage.warning('请选择装瓶日期');
+                        return;
+                    }
+                    submittingBottle.value = true;
+                    try {
+                        await apiCall('/bottle', 'POST', {
+                            jar_id: currentJar.value.id,
+                            bottle_date: formatDate(bottleForm.bottle_date),
+                            notes: bottleForm.notes
+                        });
+                        ElMessage.success('装瓶登记成功');
+                        showBottleDialogForm.value = false;
+                        await loadData();
+                        if (activeTab.value === 'timeline' && selectedJar.value) {
+                            await viewTimeline(selectedJar.value);
+                        }
+                    } catch (err) {
+                        ElMessage.error(err.message);
+                    } finally {
+                        submittingBottle.value = false;
+                    }
+                };
+
+                const showResolveDialog = async (jar) => {
+                    currentJar.value = jar;
+                    selectedResolveRecordId.value = null;
+                    resolveForm.notes = '';
+                    loading.value = true;
+                    try {
+                        const timeline = await apiCall(`/jars/${jar.id}/timeline`);
+                        stagnantRecordsForResolve.value = timeline.turnings.filter(
+                            t => t.is_stagnant_triggered && !t.stagnant_resolved
+                        );
+                        if (stagnantRecordsForResolve.value.length > 0) {
+                            selectedResolveRecordId.value = stagnantRecordsForResolve.value[0].id;
+                        }
+                        showResolveDialogForm.value = true;
+                    } catch (err) {
+                        ElMessage.error(err.message);
+                    } finally {
+                        loading.value = false;
+                    }
+                };
+
+                const getTurningIndex = (record) => {
+                    if (!selectedTimeline.value) return '-';
+                    return selectedTimeline.value.turnings.findIndex(t => t.id === record.id) + 1;
+                };
+
+                const submitResolve = async () => {
+                    if (!selectedResolveRecordId.value) {
+                        ElMessage.warning('请选择要解除的停滞记录');
+                        return;
+                    }
+                    if (!resolveForm.notes.trim()) {
+                        ElMessage.warning('请填写处理说明');
+                        return;
+                    }
+                    submittingResolve.value = true;
+                    try {
+                        await apiCall('/stagnant/resolve', 'POST', {
+                            record_id: selectedResolveRecordId.value,
+                            notes: resolveForm.notes
+                        });
+                        ElMessage.success('发酵停滞已解除');
+                        showResolveDialogForm.value = false;
+                        await loadData();
+                        if (activeTab.value === 'timeline' && selectedJar.value) {
+                            await viewTimeline(selectedJar.value);
+                        }
+                    } catch (err) {
+                        ElMessage.error(err.message);
+                    } finally {
+                        submittingResolve.value = false;
+                    }
+                };
+
+                const getAcidClass = (acid) => {
+                    if (!acid) return 'acid-mid';
+                    if (acid >= 7) return 'acid-high';
+                    if (acid >= 4.5) return 'acid-mid';
+                    return 'acid-low';
+                };
+
+                onMounted(() => {
+                    loadData();
+                });
+
+                return {
+                    loading,
+                    creating,
+                    submittingTurning,
+                    submittingBottle,
+                    submittingResolve,
+                    jars,
+                    stagnantJars,
+                    activeTab,
+                    selectedJar,
+                    selectedTimeline,
+                    currentJar,
+                    showCreateJarDialog,
+                    showTurningDialogForm,
+                    showBottleDialogForm,
+                    showResolveDialogForm,
+                    selectedResolveRecordId,
+                    stagnantRecordsForResolve,
+                    newJarForm,
+                    turningForm,
+                    bottleForm,
+                    resolveForm,
+                    stats,
+                    bottlableJars,
+                    loadData,
+                    createJar,
+                    viewTimeline,
+                    showTurningDialog,
+                    submitTurning,
+                    showBottleDialog,
+                    submitBottle,
+                    showResolveDialog,
+                    submitResolve,
+                    getAcidClass,
+                    getTurningIndex,
+                    ...ElementPlusIconsVue
+                };
+            }
+        });
+
+        for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
+            app.component(key, component);
+        }
+
+        app.use(ElementPlus);
+        app.mount('#app');
+    </script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+services:
+  backend:
+    build: ./backend
+    container_name: vinegar-backend
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend/data:/app/data
+    environment:
+      - DATABASE_URL=sqlite:///data/vinegar.db
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    container_name: vinegar-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
